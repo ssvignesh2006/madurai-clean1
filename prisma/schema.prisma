@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(uuid())
+  name         String
+  email        String         @unique
+  role         Role           @default(CITIZEN)
+  ward         String?        // For Ward vs Ward leaderboard
+  greenPoints  Int            @default(0)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  reports        Report[]       @relation("ReportAuthor")
+  upvotes        Report[]       @relation("ReportUpvotes")
+  cleanupDrives  CleanupDrive[] @relation("DriveOrganizer")
+  participations CleanupDrive[] @relation("DriveParticipants")
+  badges         Badge[]
+}
+
+model Report {
+  id               String         @id @default(uuid())
+  title            String?
+  description      String
+  category         IssueCategory
+  status           IssueStatus    @default(REPORTED)
+  imageUrl         String?        // Before photo
+  resolvedImageUrl String?        // After photo for accountability
+  latitude         Float
+  longitude        Float
+  ward             String?        // Geo-fence zone classification
+  upvoteCount      Int            @default(0)
+  isSpotFix        Boolean        @default(false) // Was this cleaned by a citizen?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  authorId    String
+  author      User           @relation("ReportAuthor", fields: [authorId], references: [id])
+  upvoters    User[]         @relation("ReportUpvotes") // Users who +1 this issue
+}
+
+model CleanupDrive {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  date        DateTime
+  latitude    Float
+  longitude   Float
+  status      DriveStatus @default(UPCOMING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  organizerId  String
+  organizer    User     @relation("DriveOrganizer", fields: [organizerId], references: [id])
+  participants User[]   @relation("DriveParticipants")
+}
+
+model Badge {
+  id          String   @id @default(uuid())
+  name        String   // e.g. "Vaigai Defender"
+  description String
+  iconUrl     String?  // Optional visual asset
+  awardedAt   DateTime @default(now())
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+enum Role {
+  CITIZEN
+  VOLUNTEER
+  MUNICIPAL_ADMIN
+  WORKER
+}
+
+enum IssueCategory {
+  GARBAGE_DUMP
+  POTHOLE
+  STAGNANT_WATER
+  STREETLIGHT_OUTAGE
+  ANIMAL_CARCASS
+  OTHER
+}
+
+enum IssueStatus {
+  REPORTED
+  IN_PROGRESS
+  RESOLVED
+  REOPENED
+}
+
+enum DriveStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
